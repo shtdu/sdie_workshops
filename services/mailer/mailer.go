@@ -45,8 +45,17 @@ type Message struct {
 	Headers         map[string][]string
 }
 
-// ToMessage converts a Message to gomail.Message
-func (m *Message) ToMessage() *gomail.Message {
+// ToMessage converts a Message to a rendered email message ready for sending.
+// The returned interface hides the underlying MIME library so that callers
+// do not depend on gomail types.
+func (m *Message) ToMessage() renderedMessage {
+	return m.toGomailMessage()
+}
+
+// toGomailMessage builds the concrete gomail.Message from the Message fields.
+// This is the only place that constructs gomail types — confining the gomail
+// dependency to this single method.
+func (m *Message) toGomailMessage() *gomail.Message {
 	msg := gomail.NewMessage()
 	msg.SetAddressHeader("From", m.FromAddress, m.FromDisplayName)
 	msg.SetHeader("To", m.To)
@@ -381,7 +390,20 @@ func (s *dummySender) Send(from string, to []string, msg io.WriterTo) error {
 var mailQueue *queue.WorkerPoolQueue[*Message]
 
 // Sender sender for sending mail synchronously
-var Sender gomail.Sender
+var Sender MessageSender
+
+// sendMail sends a single message via the given sender. It is the only
+// function that calls gomail.Send, confining the gomail send logic to this
+// single call site.
+func sendMail(sender MessageSender, msg *Message) error {
+	return gomail.Send(sender, msg.toGomailMessage())
+}
+
+// SendWith sends a message synchronously using the provided sender.
+// This is the public entry point for synchronous sending with a custom sender.
+func SendWith(sender MessageSender, msg *Message) error {
+	return sendMail(sender, msg)
+}
 
 // NewContext start mail queue service
 func NewContext(ctx context.Context) {
@@ -409,12 +431,12 @@ func NewContext(ctx context.Context) {
 
 	mailQueue = queue.CreateSimpleQueue(graceful.GetManager().ShutdownContext(), "mail", func(items ...*Message) []*Message {
 		for _, msg := range items {
-			gomailMsg := msg.ToMessage()
-			log.Trace("New e-mail sending request %s: %s", gomailMsg.GetHeader("To"), msg.Info)
-			if err := gomail.Send(Sender, gomailMsg); err != nil {
-				log.Error("Failed to send emails %s: %s - %v", gomailMsg.GetHeader("To"), msg.Info, err)
+			rendered := msg.ToMessage()
+			log.Trace("New e-mail sending request %s: %s", rendered.GetHeader("To"), msg.Info)
+			if err := sendMail(Sender, msg); err != nil {
+				log.Error("Failed to send emails %s: %s - %v", rendered.GetHeader("To"), msg.Info, err)
 			} else {
-				log.Trace("E-mails sent %s: %s", gomailMsg.GetHeader("To"), msg.Info)
+				log.Trace("E-mails sent %s: %s", rendered.GetHeader("To"), msg.Info)
 			}
 		}
 		return nil
