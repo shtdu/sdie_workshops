@@ -238,6 +238,45 @@ func TestViewTagsList(t *testing.T) {
 	})
 
 	assert.EqualValues(t, []string{"v1.0", "delete-tag", "v1.1"}, tagNames)
+
+	req = NewRequest(t, "GET", link+"?q=delete")
+	rsp = session.MakeRequest(t, req, http.StatusOK)
+
+	htmlDoc = NewHTMLParser(t, rsp.Body)
+	tags = htmlDoc.Find(".tag-list-row-link")
+	assert.Equal(t, 1, tags.Length())
+	assert.Equal(t, "delete-tag", tags.First().Text())
+	searchValue, exists := htmlDoc.Find("input[type='search'][name='q']").Attr("value")
+	assert.True(t, exists)
+	assert.Equal(t, "delete", searchValue)
+
+	oldReleaseDefaultPagingNum := setting.Repository.Release.DefaultPagingNum
+	defer func() {
+		setting.Repository.Release.DefaultPagingNum = oldReleaseDefaultPagingNum
+	}()
+	setting.Repository.Release.DefaultPagingNum = 1
+
+	req = NewRequest(t, "GET", link+"?q=v1")
+	rsp = session.MakeRequest(t, req, http.StatusOK)
+
+	htmlDoc = NewHTMLParser(t, rsp.Body)
+	tags = htmlDoc.Find(".tag-list-row-link")
+	assert.Equal(t, 1, tags.Length())
+	assert.Equal(t, "v1.0", tags.First().Text())
+	nextPageLink, exists := htmlDoc.Find(".pagination a[href*='page=2']").Attr("href")
+	assert.True(t, exists)
+	assert.Contains(t, nextPageLink, "q=v1")
+
+	req = NewRequest(t, "GET", link+"?q=missing-tag")
+	rsp = session.MakeRequest(t, req, http.StatusOK)
+
+	htmlDoc = NewHTMLParser(t, rsp.Body)
+	assert.Equal(t, 0, htmlDoc.Find(".tag-list-row-link").Length())
+	assert.Contains(t, htmlDoc.doc.Text(), translation.NewLocale("en-US").TrString("repo.release.no_matching_tags"))
+	searchValue, exists = htmlDoc.Find("input[type='search'][name='q']").Attr("value")
+	assert.True(t, exists)
+	assert.Equal(t, "missing-tag", searchValue)
+	assert.Equal(t, "未找到匹配的标签。", translation.NewLocale("zh-CN").TrString("repo.release.no_matching_tags"))
 }
 
 func TestDownloadReleaseAttachment(t *testing.T) {

@@ -1,0 +1,243 @@
+name: sdie-driven
+version: 1
+description: OpenSpec spec-driven workflow extended with SDIE delivery artifacts
+
+artifacts:
+  # Official OpenSpec artifact retained from spec-driven 1.6.0.
+  - id: proposal
+    generates: proposal.md
+    description: Initial proposal document outlining the change
+    template: proposal.md
+    instruction: |
+      Create the proposal document that establishes WHY this change is needed.
+
+      Sections:
+      - **Why**: 1-2 sentences on the problem or opportunity. What problem does this solve? Why now?
+      - **What Changes**: Bullet list of changes. Be specific about new capabilities, modifications, or removals. Mark breaking changes with **BREAKING**.
+      - **Capabilities**: Identify which specs will be created or modified:
+        - **New Capabilities**: List capabilities being introduced. Each becomes a new `specs/<name>/spec.md`. Use kebab-case names (e.g., `user-auth`, `data-export`).
+        - **Modified Capabilities**: List existing capabilities whose REQUIREMENTS are changing. Only include if spec-level behavior changes (not just implementation details). Each needs a delta spec file. Check `openspec/specs/` for existing spec names. Leave empty if no requirement changes.
+      - **Impact**: Affected code, APIs, dependencies, or systems.
+
+      IMPORTANT: The Capabilities section is critical. It creates the contract between
+      proposal and specs phases. Research existing specs before filling this in.
+      Each capability listed here will need a corresponding spec file.
+
+      Keep it concise (1-2 pages). Focus on the "why" not the "how" -
+      implementation details belong in design.md.
+
+      This is the foundation - specs, design, and tasks all build on this.
+    requires: []
+
+  # SDIE extension: domain language is available to downstream behavior and design assets.
+  - id: domain-model
+    generates: domain-model.md
+    description: DDD vocabulary, responsibilities, relationships, and invariants
+    template: domain-model.md
+    instruction: |
+      Model only concepts needed by this change. Define the bounded context,
+      ubiquitous language, responsibilities, relationships, invariants, and
+      meaningful state transitions. Do not mirror code types mechanically.
+    requires:
+      - proposal
+
+  # Official OpenSpec artifact with an additive SDIE dependency.
+  - id: specs
+    generates: "specs/**/*.md"
+    description: Detailed specifications for the change
+    template: spec.md
+    instruction: |
+      Create specification files that define WHAT the system should do.
+
+      Create one spec file per capability listed in the proposal's Capabilities section.
+      - New capabilities: use the exact kebab-case name from the proposal (specs/<capability>/spec.md).
+      - Modified capabilities: use the existing spec folder name from openspec/specs/<capability>/ when creating the delta spec at specs/<capability>/spec.md.
+
+      Delta operations (use ## headers):
+      - **ADDED Requirements**: New capabilities
+      - **MODIFIED Requirements**: Changed behavior - MUST include full updated content
+      - **REMOVED Requirements**: Deprecated features - MUST include **Reason** and **Migration**
+      - **RENAMED Requirements**: Name changes only - use FROM:/TO: format
+
+      Format requirements:
+      - Each requirement: `### Requirement: <name>` followed by description
+      - Use SHALL/MUST for normative requirements (avoid should/may)
+      - Each scenario: `#### Scenario: <name>` with WHEN/THEN format
+      - **CRITICAL**: Scenarios MUST use exactly 4 hashtags (`####`). Using 3 hashtags or bullets will fail silently.
+      - Every requirement MUST have at least one scenario.
+
+      MODIFIED requirements workflow:
+      1. Locate the existing requirement in openspec/specs/<capability>/spec.md
+      2. Copy the ENTIRE requirement block (from `### Requirement:` through all scenarios)
+      3. Paste under `## MODIFIED Requirements` and edit to reflect new behavior
+      4. Ensure header text matches exactly (whitespace-insensitive)
+
+      Common pitfall: Using MODIFIED with partial content loses detail at archive time.
+      If adding new concerns without changing existing behavior, use ADDED instead.
+
+      Example:
+      ```
+      ## ADDED Requirements
+
+      ### Requirement: User can export data
+      The system SHALL allow users to export their data in CSV format.
+
+      #### Scenario: Successful export
+      - **WHEN** user clicks "Export" button
+      - **THEN** system downloads a CSV file with all user data
+
+      ## REMOVED Requirements
+
+      ### Requirement: Legacy export
+      **Reason**: Replaced by new export system
+      **Migration**: Use new export endpoint at /api/v2/export
+      ```
+
+      Specs should be testable - each scenario is a potential test case.
+    requires:
+      - proposal
+      - domain-model
+
+  # SDIE extension: concrete behavior examples supplement normative OpenSpec scenarios.
+  - id: bdd
+    generates: bdd.feature
+    description: Executable-style user behavior examples in Gherkin
+    template: bdd.feature
+    instruction: |
+      Express the spec's user-visible behavior as focused Gherkin scenarios.
+      Use the domain model's vocabulary. Cover the main path, boundaries, empty
+      or error states, and pagination or navigation persistence when relevant.
+      Do not encode internal implementation details.
+    requires:
+      - specs
+
+  # Official OpenSpec artifact with additive SDIE dependencies.
+  - id: design
+    generates: design.md
+    description: Technical design document with implementation details
+    template: design.md
+    instruction: |
+      Create the design document that explains HOW to implement the change.
+
+      When to include design.md (create only if any apply):
+      - Cross-cutting change (multiple services/modules) or new architectural pattern
+      - New external dependency or significant data model changes
+      - Security, performance, or migration complexity
+      - Ambiguity that benefits from technical decisions before coding
+
+      Sections:
+      - **Context**: Background, current state, constraints, stakeholders
+      - **Goals / Non-Goals**: What this design achieves and explicitly excludes
+      - **Decisions**: Key technical choices with rationale (why X over Y?). Include alternatives considered for each decision.
+      - **Risks / Trade-offs**: Known limitations, things that could go wrong. Format: [Risk] → Mitigation
+      - **Migration Plan**: Steps to deploy, rollback strategy (if applicable)
+      - **Open Questions**: Outstanding decisions or unknowns to resolve
+
+      Focus on architecture and approach, not line-by-line implementation.
+      Reference the proposal for motivation and specs for requirements.
+
+      Good design docs explain the "why" behind technical decisions.
+    requires:
+      - proposal
+      - hld
+      - apl-contract
+
+  # SDIE extension: make cross-layer structure explicit before detailed design.
+  - id: hld
+    generates: hld.md
+    description: High-level architecture, data flow, boundaries, and risks
+    template: hld.md
+    instruction: |
+      Describe impacted layers, component responsibilities, request and data
+      flow, failure modes, compatibility constraints, and validation strategy.
+      Keep it high-level and trace decisions back to the spec and domain model.
+    requires:
+      - domain-model
+      - specs
+
+  # SDIE extension: freeze the application/page boundary used by parallel slices.
+  - id: apl-contract
+    generates: apl-contract.yaml
+    description: Application or page-layer contract shared by implementation slices
+    template: apl-contract.yaml
+    instruction: |
+      Freeze the smallest useful application or page-layer contract. Define the
+      route or entry point, input parameters, output or template context, error
+      and empty-state semantics, pagination behavior, owners, and non-goals.
+      Use YAML that can be reviewed by frontend, backend, and test owners.
+    requires:
+      - specs
+      - hld
+
+  # SDIE extension: connect behavior, architecture, and contract to delivery slices.
+  - id: executing-plan
+    generates: executing-plan.md
+    description: Ordered and parallelizable delivery plan
+    template: executing-plan.md
+    instruction: |
+      Translate the accepted behavior and design into an ordered execution plan.
+      Identify parallel slices, their frozen contracts, integration points,
+      evidence expected from each slice, and remaining risks.
+    requires:
+      - bdd
+      - design
+      - apl-contract
+
+  # Official OpenSpec artifact with an additive SDIE dependency.
+  - id: tasks
+    generates: tasks.md
+    description: Implementation checklist with trackable tasks
+    template: tasks.md
+    instruction: |
+      Create the task list that breaks down the implementation work.
+
+      **IMPORTANT: Follow the template below exactly.** The apply phase parses
+      checkbox format to track progress. Tasks not using `- [ ]` won't be tracked.
+
+      Guidelines:
+      - Group related tasks under ## numbered headings
+      - Each task MUST be a checkbox: `- [ ] X.Y Task description`
+      - Tasks should be small enough to complete in one session
+      - Order tasks by dependency (what must be done first?)
+
+      Example:
+      ```
+      ## 1. Setup
+
+      - [ ] 1.1 Create new module structure
+      - [ ] 1.2 Add dependencies to package.json
+
+      ## 2. Core Implementation
+
+      - [ ] 2.1 Implement data export function
+      - [ ] 2.2 Add CSV formatting utilities
+      ```
+
+      Reference specs for what needs to be built, design for how to build it.
+      Each task should be verifiable - you know when it's done.
+    requires:
+      - specs
+      - design
+      - executing-plan
+
+  # SDIE extension: require both official tasks and the extended delivery plan.
+  - id: verification
+    generates: verification.md
+    description: Evaluation plan, executed evidence, and remaining risks
+    template: verification.md
+    instruction: |
+      Create the verification record before implementation, then update it with
+      exact commands, observed results, failures, manual checks, and remaining
+      risks. Never report an unexecuted command as passing evidence.
+    requires:
+      - tasks
+
+apply:
+  requires:
+    - tasks
+    - verification
+  tracks: tasks.md
+  instruction: |
+    Read context files, work through pending tasks, mark complete as you go.
+    Pause if you hit blockers or need clarification.
+    Keep SDIE extension artifacts aligned and update verification.md with actual evidence.

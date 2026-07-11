@@ -1,0 +1,59 @@
+name: repository-tags-search-page
+type: application-page-contract
+owners:
+  - backend
+  - template
+  - test
+entrypoint:
+  method: GET
+  path: /{owner}/{repo}/tags
+request:
+  path:
+    owner: repository owner name
+    repo: repository name
+  query:
+    q:
+      type: string
+      required: false
+      description: Trimmed tag-name keyword. Empty or absent means no filtering.
+    page:
+      type: integer
+      required: false
+      description: Page number for filtered results.
+    limit:
+      type: integer
+      required: false
+      description: Optional page size, bounded by existing settings.
+  body: null
+output:
+  template: repo/tag/list
+  context:
+    Keyword:
+      type: string
+      description: Current keyword used by the search input and pagination defaults.
+    Releases:
+      type: "[]*repo_model.Release"
+      description: Current page after repository, tag visibility, sha1, and keyword filters.
+    Page:
+      type: "*context.Pagination"
+      description: Pagination built from the filtered result count.
+  response:
+    content_type: text/html
+behaviors:
+  success:
+    - Empty q shows the original tag list.
+    - Non-empty q filters by tag-name containment and echoes q.
+  empty:
+    - A non-empty q with no matches renders repo.release.no_matching_tags in the current locale.
+    - An empty q with no tags keeps the original empty-list behavior.
+  error:
+    - A list or count query failure follows the existing ServerError response path and does not render partial results.
+  pagination:
+    - The filtered count determines page links and every page link preserves q.
+non_goals:
+  - No API response contract changes.
+  - No tag creation, deletion, sync, or protection changes.
+  - No search by release title, commit SHA, author, or message.
+verification:
+  - tests/integration/release_test.go::TestViewTagsList
+  - go test -tags 'sqlite sqlite_unlock_notify' ./models/repo ./routers/web/repo

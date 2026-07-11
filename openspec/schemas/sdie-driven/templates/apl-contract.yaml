@@ -1,0 +1,24 @@
+name: change-contract
+type: application-page-contract
+owners:
+  - backend
+  - frontend
+  - test
+entrypoint:
+  method: GET
+  path: /owner/repository/example
+request:
+  path: {}
+  query: {}
+  body: null
+output:
+  template: null
+  context: {}
+  response: {}
+behaviors:
+  success: []
+  empty: []
+  error: []
+  pagination: []
+non_goals: []
+verification: []
