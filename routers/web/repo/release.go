@@ -216,12 +216,18 @@ func TagsList(ctx *context.Context) {
 		Page:     ctx.FormInt("page"),
 		PageSize: ctx.FormInt("limit"),
 	}
+	if listOptions.Page <= 0 {
+		listOptions.Page = 1
+	}
 	if listOptions.PageSize == 0 {
 		listOptions.PageSize = setting.Repository.Release.DefaultPagingNum
 	}
 	if listOptions.PageSize > setting.API.MaxResponseItems {
 		listOptions.PageSize = setting.API.MaxResponseItems
 	}
+
+	keyword := strings.TrimSpace(ctx.FormString("q"))
+	ctx.Data["Keyword"] = keyword
 
 	opts := repo_model.FindReleasesOptions{
 		ListOptions: listOptions,
@@ -231,9 +237,10 @@ func TagsList(ctx *context.Context) {
 		IncludeTags:   true,
 		HasSha1:       optional.Some(true),
 		RepoID:        ctx.Repo.Repository.ID,
+		Keyword:       keyword,
 	}
 
-	releases, err := db.Find[repo_model.Release](ctx, opts)
+	releases, numTags, err := db.FindAndCount[repo_model.Release](ctx, opts)
 	if err != nil {
 		ctx.ServerError("GetReleasesByRepoID", err)
 		return
@@ -241,7 +248,6 @@ func TagsList(ctx *context.Context) {
 
 	ctx.Data["Releases"] = releases
 
-	numTags := ctx.Data["NumTags"].(int64)
 	pager := context.NewPagination(int(numTags), opts.PageSize, opts.Page, 5)
 	pager.SetDefaultParams(ctx)
 	ctx.Data["Page"] = pager

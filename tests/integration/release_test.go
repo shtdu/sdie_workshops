@@ -6,6 +6,7 @@ package integration
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -229,15 +230,90 @@ func TestViewTagsList(t *testing.T) {
 	rsp := session.MakeRequest(t, req, http.StatusOK)
 
 	htmlDoc := NewHTMLParser(t, rsp.Body)
-	tags := htmlDoc.Find(".tag-list-row-link")
-	assert.Equal(t, 3, tags.Length())
+	assert.EqualValues(t, []string{"v1.0", "delete-tag", "v1.1"}, tagNamesFromDoc(htmlDoc))
+}
 
-	tagNames := make([]string, 0, 5)
-	tags.Each(func(i int, s *goquery.Selection) {
-		tagNames = append(tagNames, s.Text())
+func tagNamesFromDoc(htmlDoc *HTMLDoc) []string {
+	tagNames := make([]string, 0)
+	htmlDoc.Find(".tag-list-row-link").Each(func(_ int, selection *goquery.Selection) {
+		tagNames = append(tagNames, selection.Text())
 	})
+	return tagNames
+}
 
-	assert.EqualValues(t, []string{"v1.0", "delete-tag", "v1.1"}, tagNames)
+func TestViewTagsListSearch(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+
+	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
+	session := loginUser(t, "user1")
+
+	testCases := []struct {
+		name     string
+		query    string
+		expected []string
+	}{
+		{
+			name:     "Given tags When no query Then all tags are visible",
+			expected: []string{"v1.0", "delete-tag", "v1.1"},
+		},
+		{
+			name:     "Given tags When keyword matches Then only matching tags are visible",
+			query:    "v1",
+			expected: []string{"v1.0", "v1.1"},
+		},
+		{
+			name:     "Given a lower-case tag When upper-case keyword matches Then tag is visible",
+			query:    "DELETE",
+			expected: []string{"delete-tag"},
+		},
+		{
+			name:     "Given tags When keyword does not match Then no tag rows are visible",
+			query:    "missing",
+			expected: []string{},
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			req := NewRequest(t, "GET", repo.Link()+"/tags?q="+url.QueryEscape(testCase.query))
+			resp := session.MakeRequest(t, req, http.StatusOK)
+			htmlDoc := NewHTMLParser(t, resp.Body)
+
+			assert.Equal(t, testCase.expected, tagNamesFromDoc(htmlDoc))
+			if testCase.query != "" {
+				value, exists := htmlDoc.Find(`input[name="q"]`).Attr("value")
+				assert.True(t, exists)
+				assert.Equal(t, testCase.query, value)
+			}
+		})
+	}
+
+	t.Run("Given filtered tags span pages When navigating Then query is preserved", func(t *testing.T) {
+		oldPagingNum := setting.Repository.Release.DefaultPagingNum
+		setting.Repository.Release.DefaultPagingNum = 1
+		defer func() {
+			setting.Repository.Release.DefaultPagingNum = oldPagingNum
+		}()
+
+		req := NewRequest(t, "GET", repo.Link()+"/tags?q=v1")
+		resp := session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc := NewHTMLParser(t, resp.Body)
+		assert.Equal(t, []string{"v1.0"}, tagNamesFromDoc(htmlDoc))
+
+		nextPageLink, exists := htmlDoc.Find(`.pagination a[href*="page=2"]`).First().Attr("href")
+		assert.True(t, exists)
+		nextPageURL, err := url.Parse(nextPageLink)
+		assert.NoError(t, err)
+		assert.Equal(t, "v1", nextPageURL.Query().Get("q"))
+
+		req = NewRequest(t, "GET", nextPageLink)
+		resp = session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc = NewHTMLParser(t, resp.Body)
+		assert.Equal(t, []string{"v1.1"}, tagNamesFromDoc(htmlDoc))
+		value, exists := htmlDoc.Find(`input[name="q"]`).Attr("value")
+		assert.True(t, exists)
+		assert.Equal(t, "v1", value)
+	})
 }
 
 func TestDownloadReleaseAttachment(t *testing.T) {
