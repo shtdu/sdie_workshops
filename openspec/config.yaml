@@ -1,0 +1,30 @@
+schema: spec-driven
+
+context: |
+  Project: Gitea 1.22 workshop branch, implemented in Go with server-rendered Go templates.
+  Domain language and context boundaries are defined in CONTEXT.md.
+  Contribution rules come from CONTRIBUTING.md; only locale_en-US.ini is edited directly.
+  Existing Branches and Commits search behavior is the local reference pattern.
+  Repository Tags are presented from the Release read model when a record has a real Git SHA.
+  Keep changes brownfield-first, backward compatible, and scoped to Issue #31998.
+  Do not search for or read any pull request that implements Issue #31998.
+  AI agents generate and update all artifacts; humans review, approve, or reject them.
+  Verification is evidence-driven: no completion claim without executable checks.
+
+rules:
+  proposal:
+    - Name the bounded context and state the user-visible outcome.
+    - Partition scope into MECE in-scope and out-of-scope sets.
+    - Record that the corresponding implementation PR must not be consulted.
+  specs:
+    - Use SHALL for normative behavior and Given/When/Then scenarios.
+    - Cover unfiltered, matching, case-insensitive, no-match, and pagination-preservation behavior without overlap.
+    - Specify observable behavior rather than implementation details.
+  design:
+    - Trace the request through route, application handler, domain read model, template, locale, and test boundary.
+    - Explain why the chosen design follows Branches or Commits and rejects plausible alternatives.
+    - Identify cross-database, pagination, security, and backward-compatibility risks.
+  tasks:
+    - Every implementation group must name its expected evidence and verification command.
+    - Include formatting, model tests, SQLite integration BDD scenarios, template linting, and strict OpenSpec validation.
+    - Keep documentation generation assigned to an AI agent and human work limited to review decisions.
