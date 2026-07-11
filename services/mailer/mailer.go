@@ -18,7 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"code.gitea.io/gitea/modules/base"
 	"code.gitea.io/gitea/modules/graceful"
 	"code.gitea.io/gitea/modules/log"
 	"code.gitea.io/gitea/modules/process"
@@ -28,8 +27,6 @@ import (
 	notify_service "code.gitea.io/gitea/services/notify"
 
 	ntlmssp "github.com/Azure/go-ntlmssp"
-	"github.com/jaytaylor/html2text"
-	"gopkg.in/gomail.v2"
 )
 
 // Message mail body and log info
@@ -47,48 +44,10 @@ type Message struct {
 
 // ToMessage converts a Message to a rendered email message ready for sending.
 // The returned interface hides the underlying MIME library so that callers
-// do not depend on gomail types.
+// do not depend on gomail types. The actual rendering is implemented in
+// sender.go as the gomail adapter.
 func (m *Message) ToMessage() renderedMessage {
 	return m.toGomailMessage()
-}
-
-// toGomailMessage builds the concrete gomail.Message from the Message fields.
-// This is the only place that constructs gomail types — confining the gomail
-// dependency to this single method.
-func (m *Message) toGomailMessage() *gomail.Message {
-	msg := gomail.NewMessage()
-	msg.SetAddressHeader("From", m.FromAddress, m.FromDisplayName)
-	msg.SetHeader("To", m.To)
-	if m.ReplyTo != "" {
-		msg.SetHeader("Reply-To", m.ReplyTo)
-	}
-	for header := range m.Headers {
-		msg.SetHeader(header, m.Headers[header]...)
-	}
-
-	if len(setting.MailService.SubjectPrefix) > 0 {
-		msg.SetHeader("Subject", setting.MailService.SubjectPrefix+" "+m.Subject)
-	} else {
-		msg.SetHeader("Subject", m.Subject)
-	}
-	msg.SetDateHeader("Date", m.Date)
-	msg.SetHeader("X-Auto-Response-Suppress", "All")
-
-	plainBody, err := html2text.FromString(m.Body)
-	if err != nil || setting.MailService.SendAsPlainText {
-		if strings.Contains(base.TruncateString(m.Body, 100), "<html>") {
-			log.Warn("Mail contains HTML but configured to send as plain text.")
-		}
-		msg.SetBody("text/plain", plainBody)
-	} else {
-		msg.SetBody("text/plain", plainBody)
-		msg.AddAlternative("text/html", m.Body)
-	}
-
-	if len(msg.GetHeader("Message-ID")) == 0 {
-		msg.SetHeader("Message-ID", m.generateAutoMessageID())
-	}
-	return msg
 }
 
 // SetHeader adds additional headers to a message
@@ -391,19 +350,6 @@ var mailQueue *queue.WorkerPoolQueue[*Message]
 
 // Sender sender for sending mail synchronously
 var Sender MessageSender
-
-// sendMail sends a single message via the given sender. It is the only
-// function that calls gomail.Send, confining the gomail send logic to this
-// single call site.
-func sendMail(sender MessageSender, msg *Message) error {
-	return gomail.Send(sender, msg.toGomailMessage())
-}
-
-// SendWith sends a message synchronously using the provided sender.
-// This is the public entry point for synchronous sending with a custom sender.
-func SendWith(sender MessageSender, msg *Message) error {
-	return sendMail(sender, msg)
-}
 
 // NewContext start mail queue service
 func NewContext(ctx context.Context) {
