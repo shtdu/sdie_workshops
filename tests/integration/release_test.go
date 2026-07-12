@@ -6,6 +6,7 @@ package integration
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -264,6 +265,43 @@ func TestViewTagsList(t *testing.T) {
 			assert.Equal(t, testCase.expected, tagNames)
 		})
 	}
+
+	t.Run("Trim query", func(t *testing.T) {
+		req := NewRequest(t, "GET", link+"?"+url.Values{"q": {" v1 "}}.Encode())
+		rsp := session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc := NewHTMLParser(t, rsp.Body)
+		assert.Equal(t, "v1", htmlDoc.Find("form input[name='q']").AttrOr("value", ""))
+	})
+
+	t.Run("Filtered pagination", func(t *testing.T) {
+		req := NewRequest(t, "GET", link+"?"+url.Values{"q": {"v1"}, "limit": {"1"}}.Encode())
+		rsp := session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc := NewHTMLParser(t, rsp.Body)
+
+		assert.Equal(t, 1, htmlDoc.Find(".tag-list-row-link").Length())
+		assert.Equal(t, 2, htmlDoc.Find(".pagination.menu .item.tw-content-center").Length())
+
+		paginationLinks := htmlDoc.Find(".pagination.menu a[href]")
+		assert.NotZero(t, paginationLinks.Length())
+		paginationLinks.Each(func(_ int, link *goquery.Selection) {
+			href, exists := link.Attr("href")
+			if !assert.True(t, exists) {
+				return
+			}
+			parsedURL, err := url.Parse(href)
+			if assert.NoError(t, err) {
+				assert.Equal(t, "v1", parsedURL.Query().Get("q"))
+			}
+		})
+	})
+
+	t.Run("Repository without tags", func(t *testing.T) {
+		req := NewRequest(t, "GET", "/user5/repo4/tags")
+		rsp := session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc := NewHTMLParser(t, rsp.Body)
+		assert.Equal(t, 1, htmlDoc.Find("form input[name='q']").Length())
+		assert.Zero(t, htmlDoc.Find(".tag-list-row-link").Length())
+	})
 }
 
 func TestDownloadReleaseAttachment(t *testing.T) {

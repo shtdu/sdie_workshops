@@ -8,6 +8,7 @@ import (
 
 	"code.gitea.io/gitea/models/db"
 	"code.gitea.io/gitea/models/unittest"
+	"code.gitea.io/gitea/modules/optional"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -24,4 +25,22 @@ func TestMigrate_InsertReleases(t *testing.T) {
 
 	err := InsertReleases(db.DefaultContext, r)
 	assert.NoError(t, err)
+}
+
+func TestFindReleasesByKeyword(t *testing.T) {
+	assert.NoError(t, unittest.PrepareTestDatabase())
+
+	releases, total, err := db.FindAndCount[Release](db.DefaultContext, FindReleasesOptions{
+		ListOptions:   db.ListOptions{Page: 1, PageSize: 1},
+		RepoID:        1,
+		IncludeDrafts: true,
+		IncludeTags:   true,
+		Keyword:       "v1",
+		HasSha1:       optional.Some(true),
+	})
+	assert.NoError(t, err)
+	assert.EqualValues(t, 2, total)
+	if assert.Len(t, releases, 1) {
+		assert.EqualValues(t, 1, releases[0].RepoID)
+	}
 }
