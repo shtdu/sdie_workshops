@@ -1,0 +1,58 @@
+services:
+  dev:
+    image: cmm-workshop:dev-go1.22.12
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev-env
+      args:
+        GO_VERSION: "1.22.12"
+        ALPINE_MIRROR: "${ALPINE_MIRROR:-https://mirrors.aliyun.com/alpine}"
+        GOPROXY: "${GOPROXY:-https://goproxy.cn,direct}"
+        NPM_CONFIG_REGISTRY: "${NPM_CONFIG_REGISTRY:-https://registry.npmmirror.com}"
+    environment:
+      GOCACHE: /tmp/go-cache
+      GOMODCACHE: /tmp/go-mod-cache
+      GOPROXY: "${GOPROXY:-https://goproxy.cn,direct}"
+      HOME: /tmp/gitea-dev
+      NPM_CONFIG_REGISTRY: "${NPM_CONFIG_REGISTRY:-https://registry.npmmirror.com}"
+      POETRY_CACHE_DIR: /tmp/poetry-cache
+      TAGS: "sqlite sqlite_unlock_notify"
+      XDG_CACHE_HOME: /tmp/xdg-cache
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    working_dir: /go/src/code.gitea.io/gitea
+    volumes:
+      - .:/go/src/code.gitea.io/gitea
+      - cmm-workshop-go-build-cache:/tmp/go-cache
+      - cmm-workshop-go-mod-cache:/tmp/go-mod-cache
+      - cmm-workshop-node-modules:/go/src/code.gitea.io/gitea/node_modules
+      - cmm-workshop-python-venv:/go/src/code.gitea.io/gitea/.venv
+
+  gitea:
+    image: cmm-workshop:gitea-go1.22.12
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        GO_VERSION: "1.22.12"
+        ALPINE_MIRROR: "${ALPINE_MIRROR:-https://mirrors.aliyun.com/alpine}"
+        GOPROXY: "${GOPROXY:-https://goproxy.cn,direct}"
+        NPM_CONFIG_REGISTRY: "${NPM_CONFIG_REGISTRY:-https://registry.npmmirror.com}"
+    container_name: cmm-workshop-gitea
+    environment:
+      ROOT_URL: "http://localhost:3000/"
+      SSH_PORT: "2222"
+      USER_UID: "1000"
+      USER_GID: "1000"
+    ports:
+      - "3000:3000"
+      - "2222:22"
+    volumes:
+      - cmm-workshop-gitea-data:/data
+
+volumes:
+  cmm-workshop-gitea-data:
+  cmm-workshop-go-build-cache:
+  cmm-workshop-go-mod-cache:
+  cmm-workshop-node-modules:
+  cmm-workshop-python-venv:

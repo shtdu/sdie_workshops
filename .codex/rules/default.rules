@@ -1,0 +1,88 @@
+# Project-local Codex command policy.
+# These rules primarily control commands that need to run outside the sandbox.
+# They do not enforce the container-only workflow inside the sandbox; AGENTS.md
+# and every skill command example must remain consistent with that workflow.
+
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "prompt",
+    justification = "Pushing changes affects shared remote state; confirm the target branch first.",
+)
+
+prefix_rule(
+    pattern = ["git", "reset", "--hard"],
+    decision = "forbidden",
+    justification = "Do not discard worktree changes. Ask the user before any destructive reset.",
+)
+
+prefix_rule(
+    pattern = ["rm"],
+    decision = "forbidden",
+    justification = "Use non-destructive cleanup or ask for explicit approval before deleting files.",
+)
+
+prefix_rule(
+    pattern = ["make"],
+    decision = "prompt",
+    justification = "Project build and verification commands must normally run through the dev container.",
+)
+
+prefix_rule(
+    pattern = ["go"],
+    decision = "prompt",
+    justification = "Host Go execution is outside the repository's container-only workflow.",
+)
+
+prefix_rule(
+    pattern = ["node"],
+    decision = "prompt",
+    justification = "Host Node.js execution is outside the repository's container-only workflow.",
+)
+
+prefix_rule(
+    pattern = ["npm"],
+    decision = "prompt",
+    justification = "Host npm execution is outside the repository's container-only workflow and may change dependencies.",
+)
+
+prefix_rule(
+    pattern = ["npm", "install"],
+    decision = "prompt",
+    justification = "Dependency installs can change package-lock.json and should be task-scoped.",
+)
+
+prefix_rule(
+    pattern = ["npm", "update"],
+    decision = "prompt",
+    justification = "Dependency updates must be intentional and reviewed.",
+)
+
+prefix_rule(
+    pattern = ["go", "get"],
+    decision = "prompt",
+    justification = "Go dependency changes must be intentional and reviewed.",
+)
+
+prefix_rule(
+    pattern = ["go", "mod", "tidy"],
+    decision = "prompt",
+    justification = "go.mod/go.sum changes should only happen when required by the task.",
+)
+
+prefix_rule(
+    pattern = ["bash"],
+    decision = "prompt",
+    justification = "Broad shell entry points should be reviewed before running outside the sandbox.",
+)
+
+prefix_rule(
+    pattern = ["sh"],
+    decision = "prompt",
+    justification = "Broad shell entry points should be reviewed before running outside the sandbox.",
+)
+
+prefix_rule(
+    pattern = ["zsh"],
+    decision = "prompt",
+    justification = "Broad shell entry points should be reviewed before running outside the sandbox.",
+)

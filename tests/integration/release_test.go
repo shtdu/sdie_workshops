@@ -225,19 +225,48 @@ func TestViewTagsList(t *testing.T) {
 	link := repo.Link() + "/tags"
 
 	session := loginUser(t, "user1")
-	req := NewRequest(t, "GET", link)
-	rsp := session.MakeRequest(t, req, http.StatusOK)
+	tagNames := func(t *testing.T, query string) ([]string, *HTMLDoc) {
+		t.Helper()
 
-	htmlDoc := NewHTMLParser(t, rsp.Body)
-	tags := htmlDoc.Find(".tag-list-row-link")
-	assert.Equal(t, 3, tags.Length())
+		req := NewRequest(t, "GET", link+query)
+		rsp := session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc := NewHTMLParser(t, rsp.Body)
+		tags := htmlDoc.Find(".tag-list-row-link")
+		names := make([]string, 0, tags.Length())
+		tags.Each(func(i int, s *goquery.Selection) {
+			names = append(names, s.Text())
+		})
+		return names, htmlDoc
+	}
 
-	tagNames := make([]string, 0, 5)
-	tags.Each(func(i int, s *goquery.Selection) {
-		tagNames = append(tagNames, s.Text())
-	})
+	names, htmlDoc := tagNames(t, "")
+	assert.EqualValues(t, []string{"v1.0", "delete-tag", "v1.1"}, names)
+	assert.Equal(t, 3, htmlDoc.Find(".tag-list-row-link").Length())
 
-	assert.EqualValues(t, []string{"v1.0", "delete-tag", "v1.1"}, tagNames)
+	names, htmlDoc = tagNames(t, "?q=V1")
+	assert.EqualValues(t, []string{"v1.0", "v1.1"}, names)
+	assert.NotContains(t, names, "delete-tag")
+	value, exists := htmlDoc.Find(`input[name="q"]`).Attr("value")
+	assert.True(t, exists)
+	assert.Equal(t, "V1", value)
+	assert.Contains(t, htmlDoc.Find("h2.small-menu-items a.active").Text(), "3 Tags")
+
+	names, _ = tagNames(t, "?q=1.1")
+	assert.EqualValues(t, []string{"v1.1"}, names)
+
+	names, _ = tagNames(t, "?q=lete")
+	assert.EqualValues(t, []string{"delete-tag"}, names)
+
+	names, htmlDoc = tagNames(t, "?q=not-a-real-tag")
+	assert.Empty(t, names)
+	assert.Zero(t, htmlDoc.Find(".tag-list-row").Length())
+	assert.Contains(t, htmlDoc.doc.Text(), "No matching results found.")
+
+	names, htmlDoc = tagNames(t, "?q=v1&limit=1")
+	assert.EqualValues(t, []string{"v1.0"}, names)
+	nextPageLink, exists := htmlDoc.Find(".pagination a[href*='page=2']").Attr("href")
+	assert.True(t, exists)
+	assert.Contains(t, nextPageLink, "q=v1")
 }
 
 func TestDownloadReleaseAttachment(t *testing.T) {

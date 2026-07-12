@@ -1,0 +1,11 @@
+ARG GO_VERSION=1.22.12
+FROM golang:${GO_VERSION}-bullseye
+
+ARG GO_VERSION
+RUN test "$(go env GOVERSION)" = "go${GO_VERSION}"
+
+ARG GOPROXY=https://goproxy.cn,direct
+ENV GOPROXY=${GOPROXY}
+
+ARG NPM_CONFIG_REGISTRY=https://registry.npmmirror.com
+ENV NPM_CONFIG_REGISTRY=${NPM_CONFIG_REGISTRY}
