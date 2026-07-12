@@ -211,6 +211,8 @@ func TagsList(ctx *context.Context) {
 	ctx.Data["CanCreateBranch"] = false
 	ctx.Data["HideBranchesInDropdown"] = true
 	ctx.Data["CanCreateRelease"] = ctx.Repo.CanWrite(unit.TypeReleases) && !ctx.Repo.Repository.IsArchived
+	keyword := ctx.FormTrim("q")
+	ctx.Data["Keyword"] = keyword
 
 	listOptions := db.ListOptions{
 		Page:     ctx.FormInt("page"),
@@ -231,6 +233,7 @@ func TagsList(ctx *context.Context) {
 		IncludeTags:   true,
 		HasSha1:       optional.Some(true),
 		RepoID:        ctx.Repo.Repository.ID,
+		Keyword:       keyword,
 	}
 
 	releases, err := db.Find[repo_model.Release](ctx, opts)
@@ -242,6 +245,13 @@ func TagsList(ctx *context.Context) {
 	ctx.Data["Releases"] = releases
 
 	numTags := ctx.Data["NumTags"].(int64)
+	if keyword != "" {
+		numTags, err = db.Count[repo_model.Release](ctx, opts)
+		if err != nil {
+			ctx.ServerError("CountReleasesByRepoID", err)
+			return
+		}
+	}
 	pager := context.NewPagination(int(numTags), opts.PageSize, opts.Page, 5)
 	pager.SetDefaultParams(ctx)
 	ctx.Data["Page"] = pager
