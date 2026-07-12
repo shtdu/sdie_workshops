@@ -238,6 +238,32 @@ func TestViewTagsList(t *testing.T) {
 	})
 
 	assert.EqualValues(t, []string{"v1.0", "delete-tag", "v1.1"}, tagNames)
+
+	for _, testCase := range []struct {
+		name     string
+		query    string
+		expected []string
+	}{
+		{name: "Partial match", query: "v1", expected: []string{"v1.0", "v1.1"}},
+		{name: "Single match", query: "delete", expected: []string{"delete-tag"}},
+		{name: "No match", query: "missing", expected: []string{}},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			req := NewRequest(t, "GET", link+"?q="+testCase.query)
+			rsp := session.MakeRequest(t, req, http.StatusOK)
+			htmlDoc := NewHTMLParser(t, rsp.Body)
+
+			searchInput := htmlDoc.Find("form input[name='q']")
+			assert.Equal(t, 1, searchInput.Length())
+			assert.Equal(t, testCase.query, searchInput.AttrOr("value", ""))
+
+			tagNames := make([]string, 0, len(testCase.expected))
+			htmlDoc.Find(".tag-list-row-link").Each(func(_ int, tag *goquery.Selection) {
+				tagNames = append(tagNames, tag.Text())
+			})
+			assert.Equal(t, testCase.expected, tagNames)
+		})
+	}
 }
 
 func TestDownloadReleaseAttachment(t *testing.T) {
