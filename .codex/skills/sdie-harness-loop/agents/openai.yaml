@@ -1,0 +1,4 @@
+interface:
+  display_name: "SDIE Harness Loop"
+  short_description: "Run SDIE/TDD with UI smoke gates"
+  default_prompt: "Use $sdie-harness-loop to implement this repository change with spec, design, UT/IT/E2E, UI smoke, and evaluation evidence."
