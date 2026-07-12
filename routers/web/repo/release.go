@@ -212,12 +212,18 @@ func TagsList(ctx *context.Context) {
 	ctx.Data["HideBranchesInDropdown"] = true
 	ctx.Data["CanCreateRelease"] = ctx.Repo.CanWrite(unit.TypeReleases) && !ctx.Repo.Repository.IsArchived
 
+	keyword := ctx.FormTrim("q")
+	ctx.Data["Keyword"] = keyword
+
 	listOptions := db.ListOptions{
 		Page:     ctx.FormInt("page"),
 		PageSize: ctx.FormInt("limit"),
 	}
 	if listOptions.PageSize == 0 {
 		listOptions.PageSize = setting.Repository.Release.DefaultPagingNum
+	}
+	if listOptions.Page <= 0 {
+		listOptions.Page = 1
 	}
 	if listOptions.PageSize > setting.API.MaxResponseItems {
 		listOptions.PageSize = setting.API.MaxResponseItems
@@ -227,13 +233,14 @@ func TagsList(ctx *context.Context) {
 		ListOptions: listOptions,
 		// for the tags list page, show all releases with real tags (having real commit-id),
 		// the drafts should also be included because a real tag might be used as a draft.
-		IncludeDrafts: true,
-		IncludeTags:   true,
-		HasSha1:       optional.Some(true),
-		RepoID:        ctx.Repo.Repository.ID,
+		IncludeDrafts:  true,
+		IncludeTags:    true,
+		HasSha1:        optional.Some(true),
+		RepoID:         ctx.Repo.Repository.ID,
+		TagNameKeyword: keyword,
 	}
 
-	releases, err := db.Find[repo_model.Release](ctx, opts)
+	releases, filteredNumTags, err := db.FindAndCount[repo_model.Release](ctx, opts)
 	if err != nil {
 		ctx.ServerError("GetReleasesByRepoID", err)
 		return
@@ -241,8 +248,7 @@ func TagsList(ctx *context.Context) {
 
 	ctx.Data["Releases"] = releases
 
-	numTags := ctx.Data["NumTags"].(int64)
-	pager := context.NewPagination(int(numTags), opts.PageSize, opts.Page, 5)
+	pager := context.NewPagination(int(filteredNumTags), opts.PageSize, opts.Page, 5)
 	pager.SetDefaultParams(ctx)
 	ctx.Data["Page"] = pager
 
