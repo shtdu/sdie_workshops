@@ -1,0 +1,5 @@
+# Repository-scoped Codex runtime defaults. Engineering knowledge belongs in
+# AGENTS.md, repository documentation, and .codex/skills.
+
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"

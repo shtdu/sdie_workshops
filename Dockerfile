@@ -1,8 +1,18 @@
 # Build stage
-FROM docker.io/library/golang:1.22-alpine3.20 AS build-env
+ARG GO_VERSION=1.22.12
+FROM docker.io/library/golang:${GO_VERSION}-alpine3.20 AS dev-env
 
-ARG GOPROXY
-ENV GOPROXY=${GOPROXY:-direct}
+ARG GO_VERSION
+RUN test "$(go env GOVERSION)" = "go${GO_VERSION}"
+
+ARG ALPINE_MIRROR=https://mirrors.aliyun.com/alpine
+RUN if [ -n "${ALPINE_MIRROR}" ]; then sed -i "s|https://dl-cdn.alpinelinux.org/alpine|${ALPINE_MIRROR}|g" /etc/apk/repositories; fi
+
+ARG GOPROXY=https://goproxy.cn,direct
+ENV GOPROXY=${GOPROXY}
+
+ARG NPM_CONFIG_REGISTRY=https://registry.npmmirror.com
+ENV NPM_CONFIG_REGISTRY=${NPM_CONFIG_REGISTRY}
 
 ARG GITEA_VERSION
 ARG TAGS="sqlite sqlite_unlock_notify"
@@ -11,11 +21,26 @@ ARG CGO_EXTRA_CFLAGS
 
 # Build deps
 RUN apk --no-cache add \
+    bash \
     build-base \
     git \
+    git-lfs \
     nodejs \
     npm \
+    poetry \
+    py3-pip \
+    python3 \
+    sqlite \
+    sqlite-dev \
     && rm -rf /var/cache/apk/*
+
+# Compose mounts named volumes here so one-off dev containers can reuse Go caches.
+RUN mkdir -p /tmp/go-cache /tmp/go-mod-cache \
+    && chmod 1777 /tmp/go-cache /tmp/go-mod-cache
+
+WORKDIR ${GOPATH}/src/code.gitea.io/gitea
+
+FROM dev-env AS build-env
 
 # Setup repo
 COPY . ${GOPATH}/src/code.gitea.io/gitea
@@ -45,6 +70,10 @@ FROM docker.io/library/alpine:3.20
 LABEL maintainer="maintainers@gitea.io"
 
 EXPOSE 22 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD curl -fsS "http://localhost:${HTTP_PORT:-3000}/api/healthz" || exit 1
+
+ARG ALPINE_MIRROR=https://mirrors.aliyun.com/alpine
+RUN if [ -n "${ALPINE_MIRROR}" ]; then sed -i "s|https://dl-cdn.alpinelinux.org/alpine|${ALPINE_MIRROR}|g" /etc/apk/repositories; fi
 
 RUN apk --no-cache add \
     bash \
