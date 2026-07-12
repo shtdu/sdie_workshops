@@ -1,0 +1,263 @@
+requirement:
+  slug: "add-tags-search"
+  stage: "spec_convergence_complete"
+  run_root: "."
+  current_external_entry: "一句话需求"
+  current_stage_input: "10-prd-discovery/prd.md"
+  current_standard_output: "20-spec-convergence/spec-pack/rd-handoff.md"
+
+issues:
+  parent:
+    id: null
+    key: "local-add-tags-search"
+    status: "done"
+    current_stage: 2
+    waiting_reason: null
+  children:
+    intake:
+      title: "需求输入归一化"
+      responsible_agent: "requirement-intake-curator"
+      status: "done"
+      artifact: "00-intake/raw-input.md"
+    prd_discovery:
+      title: "需求探索发散"
+      responsible_agent: "prd-discovery-lead"
+      status: "done"
+      artifact: "10-prd-discovery/prd.md"
+    spec_convergence:
+      title: "Spec 分析收束"
+      responsible_agent: "spec-convergence-lead"
+      status: "done"
+      artifact: "20-spec-convergence/spec-pack/rd-handoff.md"
+
+artifacts:
+  "00-intake/raw-input.md":
+    phase: "intake"
+    status: "generated"
+    generator: "requirement-intake-curator"
+    evaluator: null
+    attempts: 1
+    evidence: "00-intake/raw-input.md"
+    standard_output_for_next_phase: false
+  "00-intake/source-index.md":
+    phase: "intake"
+    status: "generated"
+    generator: "requirement-intake-curator"
+    evaluator: null
+    attempts: 1
+    evidence: "00-intake/source-index.md"
+    standard_output_for_next_phase: false
+  "00-intake/codebase-inventory.md":
+    phase: "intake"
+    status: "generated"
+    generator: "codebase-fact-mapper"
+    evaluator: null
+    attempts: 1
+    evidence: "00-intake/codebase-inventory.md"
+    standard_output_for_next_phase: false
+  "10-prd-discovery/product-context-pack.md":
+    phase: "prd_discovery"
+    status: "generated"
+    generator: "product-context-mapper"
+    evaluator: null
+    attempts: 1
+    evidence: "10-prd-discovery/product-context-pack.md"
+    standard_output_for_next_phase: false
+  "10-prd-discovery/question-map.md":
+    phase: "prd_discovery"
+    status: "generated"
+    generator: "question-map-builder"
+    evaluator: null
+    attempts: 1
+    evidence: "10-prd-discovery/question-map.md"
+    standard_output_for_next_phase: false
+  "10-prd-discovery/option-map.md":
+    phase: "prd_discovery"
+    status: "generated"
+    generator: "option-map-builder"
+    evaluator: null
+    attempts: 1
+    evidence: "10-prd-discovery/option-map.md"
+    standard_output_for_next_phase: false
+  "10-prd-discovery/assumption-risk-log.md":
+    phase: "prd_discovery"
+    status: "generated"
+    generator: "question-map-builder"
+    evaluator: null
+    attempts: 1
+    evidence: "10-prd-discovery/assumption-risk-log.md"
+    standard_output_for_next_phase: false
+  "10-prd-discovery/prd.md":
+    phase: "prd_discovery"
+    status: "accepted"
+    generator: "prd-synthesizer"
+    evaluator: "prd-quality-gate"
+    attempts: 1
+    evidence: "10-prd-discovery/prd-quality-gate.md"
+    standard_output_for_next_phase: true
+  "10-prd-discovery/prd-quality-gate.md":
+    phase: "prd_discovery"
+    status: "generated"
+    generator: "prd-quality-gate"
+    evaluator: "prd-quality-gate"
+    attempts: 1
+    evidence: "10-prd-discovery/prd-quality-gate.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/README.md":
+    phase: "spec_convergence"
+    status: "generated"
+    generator: "spec-pack-synthesizer"
+    evaluator: "spec-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/README.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/business-domain.md":
+    phase: "spec_convergence"
+    status: "generated"
+    generator: "spec-skeleton-builder"
+    evaluator: "spec-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/business-domain.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/system-engineering.md":
+    phase: "spec_convergence"
+    status: "generated"
+    generator: "spec-skeleton-builder"
+    evaluator: "spec-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/system-engineering.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/ai-organization.md":
+    phase: "spec_convergence"
+    status: "generated"
+    generator: "spec-pack-synthesizer"
+    evaluator: "spec-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/ai-organization.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/user-story-acceptance-matrix.md":
+    phase: "spec_convergence"
+    status: "generated"
+    generator: "story-acceptance-matrix"
+    evaluator: "story-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/user-story-acceptance-matrix.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/story-quality-gate.md":
+    phase: "spec_convergence"
+    status: "generated"
+    generator: "story-quality-gate"
+    evaluator: "story-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/story-quality-gate.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/prototype-notes.md":
+    phase: "spec_convergence"
+    status: "generated"
+    generator: "prototype-notes-builder"
+    evaluator: "spec-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/prototype-notes.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/test-cases.md":
+    phase: "spec_convergence"
+    status: "generated"
+    generator: "test-cases-builder"
+    evaluator: "spec-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/test-cases.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/traceability-matrix.md":
+    phase: "spec_convergence"
+    status: "generated"
+    generator: "traceability-coverage-gate"
+    evaluator: "spec-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/traceability-matrix.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/spec-quality-gate.md":
+    phase: "spec_convergence"
+    status: "generated"
+    generator: "spec-quality-gate"
+    evaluator: "spec-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/spec-quality-gate.md"
+    standard_output_for_next_phase: false
+  "20-spec-convergence/spec-pack/rd-handoff.md":
+    phase: "spec_convergence"
+    status: "accepted"
+    generator: "rd-handoff-builder"
+    evaluator: "spec-quality-gate"
+    attempts: 1
+    evidence: "20-spec-convergence/spec-pack/rd-handoff.md"
+    standard_output_for_next_phase: true
+
+gates:
+  prd_quality:
+    status: "passed"
+    decision: "可进入 Spec 收束"
+  spec_quality:
+    status: "passed"
+    decision: "可进入技术方案但不可开工"
+
+lineage:
+  raw_to_prd: "ready_for_spec_convergence"
+  prd_to_spec: "ready_for_technical_solution"
+  spec_to_dev: "ready_for_technical_solution"
+  spec_to_task: "ready_for_technical_solution"
+  task_to_code_test: "pending_dev_execution"
+
+decision_loop:
+  status: "not_required"
+  current_round: 0
+  max_rounds_before_human: 3
+  decision_option_pack: null
+  decision_log: null
+  open_decisions: []
+  resolved_decisions:
+    - "搜索字段限定为标签名称"
+    - "搜索参数采用 q"
+    - "采用服务端过滤"
+  human_decision_issue:
+    id: null
+    key: null
+    assignee_type: human
+    assignee: null
+    status: "not_required"
+
+human_decisions: {}
+
+decision_loops:
+  prd_discovery:
+    status: "not_required"
+    current_round: 0
+    max_rounds_before_human: 3
+    decision_option_pack: null
+    decision_log: null
+    open_decisions: []
+    resolved_decisions:
+      - "搜索字段限定为标签名称"
+      - "搜索参数采用 q"
+    human_decision_issue:
+      id: null
+      key: null
+      assignee_type: human
+      assignee: null
+      status: "not_required"
+  spec_convergence:
+    status: "not_required"
+    current_round: 0
+    max_rounds_before_human: 2
+    decision_option_pack: null
+    decision_log: null
+    open_decisions: []
+    resolved_decisions:
+      - "采用服务端过滤"
+      - "不新增 API"
+      - "不做数据库 schema 变更"
+    human_decision_issue:
+      id: null
+      key: null
+      assignee_type: human
+      assignee: null
+      status: "not_required"

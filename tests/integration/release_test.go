@@ -217,6 +217,23 @@ func TestViewReleaseListLogin(t *testing.T) {
 	}, links)
 }
 
+func tagsListNames(htmlDoc *HTMLDoc) []string {
+	tags := htmlDoc.Find(".tag-list-row-link")
+	tagNames := make([]string, 0, tags.Length())
+	tags.Each(func(i int, s *goquery.Selection) {
+		tagNames = append(tagNames, s.Text())
+	})
+	return tagNames
+}
+
+func assertTagsSearchInputValue(t *testing.T, htmlDoc *HTMLDoc, value string) {
+	t.Helper()
+	searchInput := htmlDoc.Find("form.tags-search input[name=\"q\"]")
+	actualValue, exists := searchInput.Attr("value")
+	assert.True(t, exists)
+	assert.Equal(t, value, actualValue)
+}
+
 func TestViewTagsList(t *testing.T) {
 	defer tests.PrepareTestEnv(t)()
 
@@ -229,15 +246,94 @@ func TestViewTagsList(t *testing.T) {
 	rsp := session.MakeRequest(t, req, http.StatusOK)
 
 	htmlDoc := NewHTMLParser(t, rsp.Body)
-	tags := htmlDoc.Find(".tag-list-row-link")
-	assert.Equal(t, 3, tags.Length())
+	tagNames := tagsListNames(htmlDoc)
+	assert.EqualValues(t, []string{"v1.0", "delete-tag", "v1.1"}, tagNames)
+}
 
-	tagNames := make([]string, 0, 5)
-	tags.Each(func(i int, s *goquery.Selection) {
-		tagNames = append(tagNames, s.Text())
+func TestViewTagsListSearch(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+
+	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
+	link := repo.Link() + "/tags"
+	session := loginUser(t, "user1")
+
+	t.Run("matching tags", func(t *testing.T) {
+		req := NewRequest(t, "GET", link+"?q=v1")
+		rsp := session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc := NewHTMLParser(t, rsp.Body)
+
+		assert.EqualValues(t, []string{"v1.0", "v1.1"}, tagsListNames(htmlDoc))
+		assertTagsSearchInputValue(t, htmlDoc, "v1")
+		assert.Equal(t, 4, htmlDoc.Find(".archive-link").Length())
+		assert.Equal(t, 2, htmlDoc.Find(".tag-list-row-link[href*=\"/releases/tag/\"]").Length())
 	})
 
-	assert.EqualValues(t, []string{"v1.0", "delete-tag", "v1.1"}, tagNames)
+	t.Run("case insensitive matching", func(t *testing.T) {
+		req := NewRequest(t, "GET", link+"?q=V1")
+		rsp := session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc := NewHTMLParser(t, rsp.Body)
+
+		assert.EqualValues(t, []string{"v1.0", "v1.1"}, tagsListNames(htmlDoc))
+		assertTagsSearchInputValue(t, htmlDoc, "V1")
+	})
+
+	t.Run("tag management actions", func(t *testing.T) {
+		req := NewRequest(t, "GET", link+"?q=delete")
+		rsp := session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc := NewHTMLParser(t, rsp.Body)
+
+		assert.EqualValues(t, []string{"delete-tag"}, tagsListNames(htmlDoc))
+		assert.Equal(t, 1, htmlDoc.Find("a[href*=\"/releases/new?tag=delete-tag\"]").Length())
+		assert.Equal(t, 1, htmlDoc.Find(".delete-button[data-url$=\"/tags/delete\"]").Length())
+	})
+
+	t.Run("empty keyword keeps full list", func(t *testing.T) {
+		req := NewRequest(t, "GET", link+"?q=")
+		rsp := session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc := NewHTMLParser(t, rsp.Body)
+
+		assert.EqualValues(t, []string{"v1.0", "delete-tag", "v1.1"}, tagsListNames(htmlDoc))
+	})
+
+	t.Run("no matched tags", func(t *testing.T) {
+		req := NewRequest(t, "GET", link+"?q=not-exist")
+		rsp := session.MakeRequest(t, req, http.StatusOK)
+		htmlDoc := NewHTMLParser(t, rsp.Body)
+
+		assert.Empty(t, tagsListNames(htmlDoc))
+		assertTagsSearchInputValue(t, htmlDoc, "not-exist")
+		assert.Contains(t, htmlDoc.Find(".empty-placeholder").Text(), "No results found")
+	})
+}
+
+func TestViewTagsListSearchPagination(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+
+	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
+	link := repo.Link() + "/tags"
+	session := loginUser(t, "user1")
+
+	req := NewRequest(t, "GET", link+"?q=v1&limit=1")
+	rsp := session.MakeRequest(t, req, http.StatusOK)
+	htmlDoc := NewHTMLParser(t, rsp.Body)
+
+	assert.EqualValues(t, []string{"v1.0"}, tagsListNames(htmlDoc))
+	assert.Positive(t, htmlDoc.Find(".pagination.menu a[href*=\"q=v1\"]").Length())
+	assert.Zero(t, htmlDoc.Find(".pagination.menu a[href*=\"page=3\"]").Length())
+
+	req = NewRequest(t, "GET", link+"?q=v1&limit=1&page=2")
+	rsp = session.MakeRequest(t, req, http.StatusOK)
+	htmlDoc = NewHTMLParser(t, rsp.Body)
+
+	assert.EqualValues(t, []string{"v1.1"}, tagsListNames(htmlDoc))
+	assertTagsSearchInputValue(t, htmlDoc, "v1")
+
+	req = NewRequest(t, "GET", link+"?q=v1&limit=1&page=-1")
+	rsp = session.MakeRequest(t, req, http.StatusOK)
+	htmlDoc = NewHTMLParser(t, rsp.Body)
+
+	assert.EqualValues(t, []string{"v1.0"}, tagsListNames(htmlDoc))
+	assertTagsSearchInputValue(t, htmlDoc, "v1")
 }
 
 func TestDownloadReleaseAttachment(t *testing.T) {
