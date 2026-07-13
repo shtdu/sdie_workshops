@@ -23,6 +23,7 @@ import (
 	user_model "code.gitea.io/gitea/models/user"
 	"code.gitea.io/gitea/modules/markup"
 	"code.gitea.io/gitea/modules/setting"
+	sender_service "code.gitea.io/gitea/services/mailer/sender"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -91,24 +92,24 @@ func TestComposeIssueCommentMessage(t *testing.T) {
 	}, "en-US", recipients, false, "issue comment")
 	assert.NoError(t, err)
 	assert.Len(t, msgs, 2)
-	gomailMsg := msgs[0].ToMessage()
-	replyTo := gomailMsg.GetHeader("Reply-To")[0]
-	subject := gomailMsg.GetHeader("Subject")[0]
+	mailMessage := msgs[0]
+	replyTo := mailMessage.GetHeader("Reply-To")[0]
+	subject := mailMessage.GetHeader("Subject")[0]
 
-	assert.Len(t, gomailMsg.GetHeader("To"), 1, "exactly one recipient is expected in the To field")
+	assert.Len(t, mailMessage.GetHeader("To"), 1, "exactly one recipient is expected in the To field")
 	tokenRegex := regexp.MustCompile(`\Aincoming\+(.+)@localhost\z`)
 	assert.Regexp(t, tokenRegex, replyTo)
 	token := tokenRegex.FindAllStringSubmatch(replyTo, 1)[0][1]
 	assert.Equal(t, "Re: ", subject[:4], "Comment reply subject should contain Re:")
 	assert.Equal(t, "Re: [user2/repo1] @user2 #1 - issue1", subject)
-	assert.Equal(t, "<user2/repo1/issues/1@localhost>", gomailMsg.GetHeader("In-Reply-To")[0], "In-Reply-To header doesn't match")
-	assert.ElementsMatch(t, []string{"<user2/repo1/issues/1@localhost>", "<reply-" + token + "@localhost>"}, gomailMsg.GetHeader("References"), "References header doesn't match")
-	assert.Equal(t, "<user2/repo1/issues/1/comment/2@localhost>", gomailMsg.GetHeader("Message-ID")[0], "Message-ID header doesn't match")
-	assert.Equal(t, "<mailto:"+replyTo+">", gomailMsg.GetHeader("List-Post")[0])
-	assert.Len(t, gomailMsg.GetHeader("List-Unsubscribe"), 2) // url + mailto
+	assert.Equal(t, "<user2/repo1/issues/1@localhost>", mailMessage.GetHeader("In-Reply-To")[0], "In-Reply-To header doesn't match")
+	assert.ElementsMatch(t, []string{"<user2/repo1/issues/1@localhost>", "<reply-" + token + "@localhost>"}, mailMessage.GetHeader("References"), "References header doesn't match")
+	assert.Equal(t, "<user2/repo1/issues/1/comment/2@localhost>", mailMessage.GetHeader("Message-ID")[0], "Message-ID header doesn't match")
+	assert.Equal(t, "<mailto:"+replyTo+">", mailMessage.GetHeader("List-Post")[0])
+	assert.Len(t, mailMessage.GetHeader("List-Unsubscribe"), 2) // url + mailto
 
 	var buf bytes.Buffer
-	gomailMsg.WriteTo(&buf)
+	mailMessage.WriteTo(&buf)
 
 	b, err := io.ReadAll(quotedprintable.NewReader(&buf))
 	assert.NoError(t, err)
@@ -137,20 +138,20 @@ func TestComposeIssueMessage(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, msgs, 2)
 
-	gomailMsg := msgs[0].ToMessage()
-	mailto := gomailMsg.GetHeader("To")
-	subject := gomailMsg.GetHeader("Subject")
-	messageID := gomailMsg.GetHeader("Message-ID")
-	inReplyTo := gomailMsg.GetHeader("In-Reply-To")
-	references := gomailMsg.GetHeader("References")
+	mailMessage := msgs[0]
+	mailto := mailMessage.GetHeader("To")
+	subject := mailMessage.GetHeader("Subject")
+	messageID := mailMessage.GetHeader("Message-ID")
+	inReplyTo := mailMessage.GetHeader("In-Reply-To")
+	references := mailMessage.GetHeader("References")
 
 	assert.Len(t, mailto, 1, "exactly one recipient is expected in the To field")
 	assert.Equal(t, "[user2/repo1] @user2 #1 - issue1", subject[0])
 	assert.Equal(t, "<user2/repo1/issues/1@localhost>", inReplyTo[0], "In-Reply-To header doesn't match")
 	assert.Equal(t, "<user2/repo1/issues/1@localhost>", references[0], "References header doesn't match")
 	assert.Equal(t, "<user2/repo1/issues/1@localhost>", messageID[0], "Message-ID header doesn't match")
-	assert.Empty(t, gomailMsg.GetHeader("List-Post"))         // incoming mail feature disabled
-	assert.Len(t, gomailMsg.GetHeader("List-Unsubscribe"), 1) // url without mailto
+	assert.Empty(t, mailMessage.GetHeader("List-Post"))         // incoming mail feature disabled
+	assert.Len(t, mailMessage.GetHeader("List-Unsubscribe"), 1) // url without mailto
 }
 
 func TestTemplateSelection(t *testing.T) {
@@ -167,10 +168,10 @@ func TestTemplateSelection(t *testing.T) {
 	template.Must(bodyTemplates.New("pull/comment").Parse("pull/comment/body"))
 	template.Must(bodyTemplates.New("issue/close").Parse("issue/close/body"))
 
-	expect := func(t *testing.T, msg *Message, expSubject, expBody string) {
-		subject := msg.ToMessage().GetHeader("Subject")
+	expect := func(t *testing.T, msg *sender_service.Message, expSubject, expBody string) {
+		subject := msg.GetHeader("Subject")
 		msgbuf := new(bytes.Buffer)
-		_, _ = msg.ToMessage().WriteTo(msgbuf)
+		_, _ = msg.WriteTo(msgbuf)
 		wholemsg := msgbuf.String()
 		assert.Equal(t, []string{expSubject}, subject)
 		assert.Contains(t, wholemsg, expBody)
@@ -224,9 +225,9 @@ func TestTemplateServices(t *testing.T) {
 			Content: "test body", Comment: comment,
 		}, recipients, fromMention, "TestTemplateServices")
 
-		subject := msg.ToMessage().GetHeader("Subject")
+		subject := msg.GetHeader("Subject")
 		msgbuf := new(bytes.Buffer)
-		_, _ = msg.ToMessage().WriteTo(msgbuf)
+		_, _ = msg.WriteTo(msgbuf)
 		wholemsg := msgbuf.String()
 
 		assert.Equal(t, []string{expSubject}, subject)
@@ -252,7 +253,7 @@ func TestTemplateServices(t *testing.T) {
 		"//Re: //")
 }
 
-func testComposeIssueCommentMessage(t *testing.T, ctx *mailCommentContext, recipients []*user_model.User, fromMention bool, info string) *Message {
+func testComposeIssueCommentMessage(t *testing.T, ctx *mailCommentContext, recipients []*user_model.User, fromMention bool, info string) *sender_service.Message {
 	msgs, err := composeIssueCommentMessages(ctx, "en-US", recipients, fromMention, info)
 	assert.NoError(t, err)
 	assert.Len(t, msgs, 1)

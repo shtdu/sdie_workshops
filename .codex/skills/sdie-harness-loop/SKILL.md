@@ -71,6 +71,10 @@ Use this for feature work in this repository.
   such as a Chrome screenshot, DOM assertion, or both.
 - Run the smallest relevant command at each layer first, then broaden only after
   the targeted command passes.
+- Keep task-specific test names and temporary environment overrides in the task
+  todo artifact, not in this skill or its persistent testing reference.
+- Never persist user-home paths or a workstation-specific `PATH`; discover the
+  active toolchain and use documented environment variables for overrides.
 - Record skipped or blocked layers explicitly; do not imply E2E passed when only
   UT/IT ran.
 - Do not claim "logic only" until the spec names the affected user-visible

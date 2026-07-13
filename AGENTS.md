@@ -29,27 +29,21 @@ Implementation and Evaluation.
 
 ## Commands
 
-- Build: `TAGS="sqlite sqlite_unlock_notify" make build`
-- Backend tests: `TAGS="sqlite sqlite_unlock_notify" make test-backend`
-- Model test slice: `TAGS="sqlite sqlite_unlock_notify" go test -tags "sqlite sqlite_unlock_notify" ./models/repo -run TestFindReleasesOptionsKeyword -count=1`
-- Tags integration slice: `TAGS="sqlite sqlite_unlock_notify" make test-sqlite#TestViewTagsListSearch`
-- Tags E2E slice with local Chrome:
-  `PATH="/Users/summer/.local/bin:/Users/summer/.asdf/shims:$PATH" GITEA_E2E_CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" TAGS="sqlite sqlite_unlock_notify" make test-e2e-sqlite#tag-search`
-- Actions status UT slice:
-  `PATH="/Users/summer/.asdf/shims:$PATH" TAGS="sqlite sqlite_unlock_notify" go test -tags "sqlite sqlite_unlock_notify" ./models/actions -run 'TestAggregateJobStatus|TestGetStatusInfoListIncludesAggregateStatuses' -count=1`
-- Actions status IT slice:
-  `PATH="/Users/summer/.asdf/shims:$PATH" TAGS="sqlite sqlite_unlock_notify" make test-sqlite#TestActionsRunStatusFilterOptions`
-- Actions status E2E slice with local Chrome:
-  `PATH="/Users/summer/.local/bin:/Users/summer/.asdf/shims:$PATH" GITEA_E2E_CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" TAGS="sqlite sqlite_unlock_notify" make test-e2e-sqlite#actions-status-filter`
+- Discover authoritative targets with `make help`.
+- Build: `make build`.
+- Backend tests: `make test-backend`.
+- Frontend tests: `make test-frontend`.
+- Focused unit test: `make test#<TestName>`.
+- Focused integration test: `make test-<backend>#<TestName>`.
+- Focused E2E test: `make test-e2e-<backend>#<FileName>`.
 - Dev server: `./gitea web -c custom/conf/app.ini`
 
-Use the local Go version declared in `.tool-versions` when available.
-On this macOS host, Go 1.22.12-built helper binaries can fail with
-`dyld: missing LC_UUID load command`; prefer dynamic-template local tests unless
-the bindata generator is known to run.
-For E2E, prefer the local Node 22 binary in `/Users/summer/.local/bin` plus
-local Chrome via `GITEA_E2E_CHROME_PATH`; Homebrew Node 26 can hang Playwright
-1.43's test runner on this workstation.
+Read `.codex/skills/sdie-harness-loop/references/testing.md` before selecting a
+test command. Record resolved package names, test names, backend, build options,
+and environment overrides in the current task todo rather than this file.
+Use tool versions declared by the repository and resolved through the active
+`PATH`; never persist a user-home tool path. For E2E, use the repository's
+default browser setup or the supported `GITEA_E2E_CHROME_PATH` override.
 
 ## Code Conventions
 

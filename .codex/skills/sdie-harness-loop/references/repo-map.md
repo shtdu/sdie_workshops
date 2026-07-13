@@ -66,3 +66,22 @@
   returned by the aggregator, excluding `StatusUnknown` fallback.
 - The Go template and Vue status icon component are intentionally mirrored; when
   changing one status rendering surface, inspect the other.
+
+## Mailer Sender Slice
+
+- `services/mailer`: composes notification messages, initializes templates,
+  selects the configured sender, and owns the asynchronous mail queue.
+- `services/mailer/sender`: owns message serialization and all SMTP, sendmail,
+  dummy, and authentication implementations.
+- `services/mailer/incoming`: receives and parses incoming reply emails; tests
+  use the sender package to construct SMTP messages.
+- `routers/private/mail.go`: creates outgoing messages for the private mail API.
+
+## Mailer Sender Pattern Notes
+
+- `gopkg.in/gomail.v2` imports and references belong only in
+  `services/mailer/sender`.
+- Keep `mailer.go` limited to queue orchestration; transport behavior belongs in
+  the sender package.
+- Dependency replacement must preserve message serialization, envelope,
+  authentication, sendmail, and error behavior through characterization tests.
